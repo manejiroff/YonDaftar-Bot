@@ -21,8 +21,7 @@ async def start(message: Message, state: FSMContext):
         await state.clear()
         await message.answer(
             "Assalomu alaykum, admin!\n\n"
-            "Yondaftar Bot boshqaruv paneliga xush kelibsiz.",
-            reply_markup=main_menu()
+            "Yondaftar Bot boshqaruv paneliga xush kelibsiz."
         )
         return
 
@@ -32,8 +31,7 @@ async def start(message: Message, state: FSMContext):
     if user:
         await state.clear()
         await message.answer(
-            "Yondaftar Bot ishga tayyor.",
-            reply_markup=main_menu()
+            "Yondaftar Bot ishga tayyor."
         )
         return
 
@@ -63,8 +61,7 @@ async def activation_key(message: Message, state: FSMContext):
     if telegram_id == ADMIN_ID:
         await state.clear()
         await message.answer(
-            "Admin sifatida tizimga kirdingiz.",
-            reply_markup=main_menu()
+            "Admin sifatida tizimga kirdingiz."
         )
         return
 
@@ -98,6 +95,5 @@ async def activation_key(message: Message, state: FSMContext):
     await state.clear()
 
     await message.answer(
-        "✅ Hisobingiz faollashtirildi!",
-        reply_markup=main_menu()
+        "✅ Hisobingiz faollashtirildi!"
     )
