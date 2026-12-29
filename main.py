@@ -19,6 +19,7 @@ from handlers import (
     expenses,
     reports,
     settings,
+    groups,
 )
 
 
@@ -43,6 +44,7 @@ USER_COMMANDS = [
     BotCommand(command="edit", description="Xarajatni tahrirlash"),
     BotCommand(command="delete", description="Xarajatni o'chirish"),
     BotCommand(command="delete_all", description="Barcha xarajatlarni o'chirish"),
+    BotCommand(command="guruh", description="Telegram guruhni ulash"),
 ]
 
 
@@ -88,6 +90,7 @@ async def main():
     dp.include_router(expenses.router)
     dp.include_router(reports.router)
     dp.include_router(settings.router)
+    dp.include_router(groups.router)
 
     try:
         # Telegram komandalarini o'rnatish

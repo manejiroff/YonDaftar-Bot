@@ -63,6 +63,26 @@ def init_db():
         UNIQUE(user_id, source_message_id)
     );
     CREATE INDEX IF NOT EXISTS idx_expenses_user_date ON expenses(user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS user_groups (
+        id BIGSERIAL PRIMARY KEY,
+        user_id BIGINT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+        chat_id BIGINT NOT NULL UNIQUE,
+        group_title TEXT NOT NULL,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS group_link_tokens (
+        id BIGSERIAL PRIMARY KEY,
+        user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        token TEXT NOT NULL UNIQUE,
+        expires_at TIMESTAMPTZ NOT NULL,
+        used_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
     CREATE TABLE IF NOT EXISTS pending_actions (
         telegram_id BIGINT PRIMARY KEY,
         action TEXT NOT NULL,
@@ -128,3 +148,44 @@ def update_expense(user_id, expense_id, name, amount, reason):
 
 def delete_expense(user_id, expense_id):
     return execute("DELETE FROM expenses WHERE user_id=%s AND id=%s", (user_id,expense_id))
+
+
+# Telegram guruh ulanishi
+def create_group_link_token(user_id, token):
+    execute("DELETE FROM group_link_tokens WHERE user_id=%s OR expires_at < NOW()", (user_id,))
+    return execute(
+        "INSERT INTO group_link_tokens(user_id,token,expires_at) VALUES(%s,%s,NOW()+INTERVAL '20 minutes') RETURNING token,expires_at",
+        (user_id, token), "one"
+    )
+
+
+def get_active_group(user_id):
+    return execute("SELECT * FROM user_groups WHERE user_id=%s AND is_active=TRUE", (user_id,), "one")
+
+
+def link_group(user_id, chat_id, title, token):
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM group_link_tokens WHERE user_id=%s AND token=%s AND used_at IS NULL AND expires_at>NOW() FOR UPDATE", (user_id, token))
+            link = cur.fetchone()
+            if not link:
+                conn.rollback()
+                return False
+            cur.execute("INSERT INTO user_groups(user_id,chat_id,group_title,is_active) VALUES(%s,%s,%s,TRUE) ON CONFLICT(user_id) DO UPDATE SET chat_id=EXCLUDED.chat_id,group_title=EXCLUDED.group_title,is_active=TRUE,updated_at=NOW()", (user_id, chat_id, title))
+            cur.execute("UPDATE group_link_tokens SET used_at=NOW() WHERE id=%s", (link["id"],))
+        conn.commit()
+        return True
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def unlink_group(user_id):
+    return execute("UPDATE user_groups SET is_active=FALSE,updated_at=NOW() WHERE user_id=%s AND is_active=TRUE", (user_id,))
+
+
+def get_expenses_for_group_sync(user_id):
+    return execute("SELECT id,person_name,amount,reason,created_at FROM expenses WHERE user_id=%s ORDER BY created_at ASC,id ASC", (user_id,), "all")

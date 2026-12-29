@@ -32,6 +32,7 @@ Railway PostgreSQL odatda `postgresql://...` ko‘rinishidagi URL beradi. `psyco
 - `/bugun`, `/3kun`, `/1hafta`, `/15kun`, `/1oy`, `/butun_davr` - hisobot
 - `/edit`, `/delete`, `/delete_all`, `/cancel` - yozuvlarni boshqarish
 - `/settings` - til va saqlash rejimi
+- `/guruh` - shaxsiy Telegram guruhini ulash; bot bergan kodni guruhda `/ulash YG-XXXXXXXX` shaklida yuboring
 
 ## Xarajat formati
 
@@ -62,3 +63,15 @@ Backup faylini bot repository'siga joylamang; xavfsiz joyda saqlang.
 ## Muhim eslatma
 
 Hozirgi versiyada Aiogram FSM holatlari RAM'da saqlanadi. Bot qayta ishga tushsa, ayni paytda ochiq turgan tasdiqlash/tahrirlash dialogi bekor bo‘ladi, ammo PostgreSQL'dagi saqlangan xarajatlar va sozlamalar saqlanib qoladi. Tasdiqlanmagan xarajatlar database'ga yozilmaydi.
+
+
+## Telegram guruh sinxronlash
+
+1. Foydalanuvchi bot bilan shaxsiy chatda `/guruh` yuboradi.
+2. Bot 20 daqiqa amal qiladigan bir martalik kod beradi.
+3. Foydalanuvchi o‘z guruhini ochadi, botni qo‘shadi va administrator huquqini beradi.
+4. Guruh egasi yoki administratori guruh ichida `/ulash YG-XXXXXXXX` yuboradi.
+5. Bot guruhni foydalanuvchiga bog‘laydi va avvalgi xarajatlarni sana bo‘yicha yuboradi. Keyingi yangi xarajatlar ham avtomatik yuboriladi.
+6. Tahrirlash va o‘chirishlar guruhga alohida jurnal xabari sifatida yuboriladi. Guruhga yuborish ishlamasa, asosiy PostgreSQL yozuvi o‘zgarmaydi.
+
+Guruh bog‘lash jadvallari bot ishga tushganda `init_db()` orqali avtomatik yaratiladi. Mavjud PostgreSQL bazasini o‘chirish yoki qayta yaratish shart emas.

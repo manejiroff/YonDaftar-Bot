@@ -7,6 +7,8 @@ from aiogram.types import Message, CallbackQuery
 from database import get_user, add_expense, get_expense, update_expense, delete_expense
 from keyboards import confirm_kb, yes_no, main_menu
 from config import TZ
+from services.group_service import publish_expense, publish_change
+from database import get_active_group
 
 router = Router()
 
@@ -90,6 +92,13 @@ async def expense_text(message: Message, state: FSMContext):
         except Exception:
             await message.answer("Bu xabar avval saqlangan yoki saqlashda xatolik yuz berdi."); return
         await message.answer(f"✅ Xarajat saqlandi.\n\nID: #{saved['id']}\n{name} — {money(amount)} ₽\nSabab: {reason}")
+        delivered = await publish_expense(message.bot, user["id"], saved | {"person_name": name, "amount": amount, "reason": reason})
+        if not delivered:
+            group = get_active_group(user["id"])
+            if not group:
+                await message.answer("ℹ️ Telegram guruhingiz ulanmagan. Xarajatlar guruhga ham yuborilishi uchun /guruh buyrug‘i orqali guruhni ulang.")
+            else:
+                await message.answer("⚠️ Xarajat bazaga saqlandi, lekin guruhga yuborilmadi. Guruh sozlamalarini tekshiring.")
     else:
         await state.set_state("expense:confirm")
         now=datetime.now(TZ)
@@ -106,23 +115,36 @@ async def confirmations(call: CallbackQuery, state: FSMContext):
                 e=data["expense"]
                 saved=add_expense(user["id"],e["name"],e["amount"],e["reason"],e["message_id"],e["preview_id"])
                 await call.message.edit_text(f"✅ Xarajat saqlandi.\nID: #{saved['id']}\n{e['name']} — {money(e['amount'])} ₽\nSabab: {e['reason']}")
+                delivered = await publish_expense(call.bot, user["id"], saved | {"person_name": e["name"], "amount": e["amount"], "reason": e["reason"]})
+                if not delivered:
+                    group = get_active_group(user["id"])
+                    if not group:
+                        await call.message.answer("ℹ️ Telegram guruhingiz ulanmagan. Guruhni ulash uchun /guruh buyrug‘ini yuboring.")
+                    else:
+                        await call.message.answer("⚠️ Xarajat bazaga saqlandi, lekin guruhga yuborilmadi. Guruh sozlamalarini tekshiring.")
             else: await call.message.edit_text("❌ Xarajat bekor qilindi.")
             await state.clear()
         elif action=="edit":
             if choice=="yes" and data.get("new_expense"):
-                n,a,r=data["new_expense"]; update_expense(user["id"],data["edit_id"],n,a,r)
+                n,a,r=data["new_expense"]
+                update_expense(user["id"],data["edit_id"],n,a,r)
                 await call.message.edit_text(f"✅ #{data['edit_id']} yangilandi.")
+                await publish_change(call.bot, user["id"], data["edit_id"], f"✏️ Yangi ma'lumot: {n} — {money(a)} ₽\nSabab: {r}")
             else: await call.message.edit_text("O‘zgarish bekor qilindi.")
             await state.clear()
         elif action=="delete":
             if choice=="yes":
-                delete_expense(user["id"],data["delete_id"]); await call.message.edit_text("🗑 Xarajat o‘chirildi.")
+                delete_expense(user["id"],data["delete_id"])
+                await call.message.edit_text("🗑 Xarajat o‘chirildi.")
+                await publish_change(call.bot, user["id"], data["delete_id"], "🗑 Ushbu xarajat bazadan o‘chirildi.")
             else: await call.message.edit_text("O‘chirish bekor qilindi.")
             await state.clear()
         elif action=="all":
             if choice=="yes":
                 from database import execute
-                execute("DELETE FROM expenses WHERE user_id=%s",(user["id"],)); await call.message.edit_text("Barcha xarajatlar o‘chirildi.")
+                execute("DELETE FROM expenses WHERE user_id=%s",(user["id"],))
+                await call.message.edit_text("Barcha xarajatlar o‘chirildi.")
+                await publish_change(call.bot, user["id"], "*", "🗑 Foydalanuvchining barcha xarajatlari bazadan o‘chirildi.")
             else: await call.message.edit_text("Amal bekor qilindi.")
             await state.clear()
     except Exception:
